@@ -145,4 +145,23 @@ function initSettings(){document.getElementById('sName').value=db.settings.name|
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Offline support unavailable:', err))); }
 </script>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBAW8sYfdUpwaVF6usVrHnGcoI-hvnypmw",
+  authDomain: "v-business-pro.firebaseapp.com",
+  projectId: "v-business-pro",
+  storageBucket: "v-business-pro.firebasestorage.app",
+  messagingSenderId: "682872399929",
+  appId: "1:682872399929:web:3116b9d9a07b31b28405e8"
+};
+
+firebase.initializeApp(firebaseConfig);
+const firebaseAuth = firebase.auth();
+const cloudDB = firebase.firestore();
+</script>
+
 </body></html>
