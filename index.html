@@ -224,16 +224,31 @@ firebaseAuth.onAuthStateChanged(async user=>{
     const doc=await cloudDB.collection('users').doc(user.uid).get();
 
     if(doc.exists && doc.data().data){
-      const choice=confirm('Cloud data found. Load cloud data and replace local data?');
-      if(choice){
-        db=doc.data().data;
-        localStorage.setItem(KEY,JSON.stringify(db));
-        renderAll();
-      }
-    }else{
-      await cloudDB.collection('users').doc(user.uid)
-        .set({data:db,updatedAt:Date.now()});
-    }
+  const cloudData=doc.data().data;
+  const localData=db;
+
+  function mergeList(a,b){
+    const items=[...(a||[]),...(b||[])];
+    return [...new Map(items.map(x=>[JSON.stringify(x),x])).values()];
+  }
+
+  db={
+    ...cloudData,
+    ...localData,
+    products:mergeList(cloudData.products,localData.products),
+    customers:mergeList(cloudData.customers,localData.customers),
+    invoices:mergeList(cloudData.invoices,localData.invoices)
+  };
+
+  localStorage.setItem(KEY,JSON.stringify(db));
+  renderAll();
+
+  await cloudDB.collection('users').doc(user.uid)
+    .set({data:db,updatedAt:Date.now()});
+}else{
+  await cloudDB.collection('users').doc(user.uid)
+    .set({data:db,updatedAt:Date.now()});
+}
 
     cloudSyncEnabled=true;
     status.textContent='Cloud Sync connected';
