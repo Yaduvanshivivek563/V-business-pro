@@ -65,7 +65,16 @@
   </div>
 </section>
 
-<section class="page" id="settings"><div class="heading"><div><h1>Settings</h1><p>Set up your store details and data backup.</p></div></div><div class="card"><h2>Store profile</h2><div class="formgrid"><div class="field"><label>Store name</label><input id="sName" placeholder="My Store"></div><div class="field"><label>Phone</label><input id="sPhone" placeholder="Business phone"></div><div class="field"><label>GSTIN (optional)</label><input id="sGstin" placeholder="GST identification number"></div><div class="field"><label>Address</label><input id="sAddress" placeholder="Store address"></div></div><div class="actions" style="margin-top:14px"><button class="btn" onclick="saveSettings()">Save settings</button><button class="btn secondary" onclick="backupData()">Export backup</button><label class="btn ghost" style="cursor:pointer">Import backup<input type="file" accept="application/json" hidden onchange="importData(event)"></label></div></div><div class="card section"><h2>About this version</h2><p class="hint">V Business Pro is a local browser demo. It has no cloud sync, real user authentication, online payments, automated GST filing, or subscription billing yet. Do not store sensitive customer information on a shared device.</p><button class="btn danger" onclick="resetData()">Reset all demo data</button></div></section>
+<section class="page" id="settings"><div
+<div class="card" id="cloudLogin">
+  <h2>Cloud Account</h2>
+  <input id="cloudEmail" type="email" placeholder="Email address">
+  <input id="cloudPassword" type="password" placeholder="Password">
+  <button onclick="cloudSignUp()">Create Account</button>
+  <button onclick="cloudSignIn()">Login</button>
+  <button onclick="cloudSignOut()">Logout</button>
+  <p id="cloudStatus">Not logged in</p>
+</div> class="heading"><div><h1>Settings</h1><p>Set up your store details and data backup.</p></div></div><div class="card"><h2>Store profile</h2><div class="formgrid"><div class="field"><label>Store name</label><input id="sName" placeholder="My Store"></div><div class="field"><label>Phone</label><input id="sPhone" placeholder="Business phone"></div><div class="field"><label>GSTIN (optional)</label><input id="sGstin" placeholder="GST identification number"></div><div class="field"><label>Address</label><input id="sAddress" placeholder="Store address"></div></div><div class="actions" style="margin-top:14px"><button class="btn" onclick="saveSettings()">Save settings</button><button class="btn secondary" onclick="backupData()">Export backup</button><label class="btn ghost" style="cursor:pointer">Import backup<input type="file" accept="application/json" hidden onchange="importData(event)"></label></div></div><div class="card section"><h2>About this version</h2><p class="hint">V Business Pro is a local browser demo. It has no cloud sync, real user authentication, online payments, automated GST filing, or subscription billing yet. Do not store sensitive customer information on a shared device.</p><button class="btn danger" onclick="resetData()">Reset all demo data</button></div></section>
 </div></main></div>
 <script>
 const KEY='vcartpro_v1';let db=loadDB(),cart=[],editingProduct=null;
@@ -160,8 +169,39 @@ const firebaseConfig = {
 };
 
 firebase.initializeApp(firebaseConfig);
+
 const firebaseAuth = firebase.auth();
 const cloudDB = firebase.firestore();
+async function cloudSignUp(){
+  const email=document.getElementById('cloudEmail').value.trim();
+  const password=document.getElementById('cloudPassword').value;
+  try{
+    await firebaseAuth.createUserWithEmailAndPassword(email,password);
+    document.getElementById('cloudStatus').textContent='Account created';
+  }catch(e){
+    document.getElementById('cloudStatus').textContent=e.message;
+  }
+}
+
+async function cloudSignIn(){
+  const email=document.getElementById('cloudEmail').value.trim();
+  const password=document.getElementById('cloudPassword').value;
+  try{
+    await firebaseAuth.signInWithEmailAndPassword(email,password);
+    document.getElementById('cloudStatus').textContent='Login successful';
+  }catch(e){
+    document.getElementById('cloudStatus').textContent=e.message;
+  }
+}
+
+async function cloudSignOut(){
+  try{
+    await firebaseAuth.signOut();
+    document.getElementById('cloudStatus').textContent='Logged out';
+  }catch(e){
+    document.getElementById('cloudStatus').textContent=e.message;
+  }
+}
 </script>
 
 </body></html>
