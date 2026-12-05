@@ -143,4 +143,6 @@ function cancelSubscription(){
 
 function initSettings(){document.getElementById('sName').value=db.settings.name||'';document.getElementById('sPhone').value=db.settings.phone||'';document.getElementById('sGstin').value=db.settings.gstin||'';document.getElementById('sAddress').value=db.settings.address||''}let settingsObserver=new MutationObserver(()=>{if(document.getElementById('settings').classList.contains('active'))initSettings()});settingsObserver.observe(document.getElementById('settings'),{attributes:true,attributeFilter:['class']});renderAll();initSettings();renderSubscription();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Offline support unavailable:', err))); }
-</script></body></html>
+</script>
+
+</body></html>
