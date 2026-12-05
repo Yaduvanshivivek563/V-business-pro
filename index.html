@@ -79,7 +79,19 @@
 <script>
 const KEY='vcartpro_v1';let db=loadDB(),cart=[],editingProduct=null;
 function loadDB(){try{return JSON.parse(localStorage.getItem(KEY))||{products:[],customers:[],invoices:[],settings:{name:'My Store',phone:'',gstin:'',address:''}}}catch(e){return {products:[],customers:[],invoices:[],settings:{name:'My Store'}}}}
-function persist(){localStorage.setItem(KEY,JSON.stringify(db));renderAll()};function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})};function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};function today(){return new Date().toISOString().slice(0,10)}
+function persist(){
+  localStorage.setItem(KEY,JSON.stringify(db));
+  renderAll();
+
+  if(cloudsynceEnabled&& firebaseAuth.currentUser){
+    cloudDB.collection('users')
+      .doc(firebaseAuth.currentUser.uid)
+      .set({data:db,updatedAt:Date.now()})
+      .catch(e=>{
+        document.getElementById('cloudStatus').textContent='Cloud save error: '+e.message;
+      });
+  }
+}function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})};function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};function today(){return new Date().toISOString().slice(0,10)}
 function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id==='billing')refreshBillingOptions();if(id==='reports')renderReports();if(id==='subscription')renderSubscription();window.scrollTo(0,0)}document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
 function renderAll(){document.getElementById('storeTitle').textContent=db.settings.name||'My Store';renderDashboard();renderProducts();renderCustomers();refreshBillingOptions();renderCart();renderReports();}
 function renderDashboard(){let t=db.invoices.filter(i=>i.date===today()).reduce((s,i)=>s+i.total,0);document.getElementById('todaySales').textContent=money(t);document.getElementById('invoiceCount').textContent=db.invoices.length;document.getElementById('productCount').textContent=db.products.length;document.getElementById('customerCount').textContent=db.customers.length;let rows=db.invoices.slice(-5).reverse();document.getElementById('recentInvoices').innerHTML=rows.length?rows.map(i=>`<tr><td>${esc(i.id)}</td><td>${esc(i.customer)}</td><td>${esc(i.date)}</td><td>${money(i.total)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No invoices yet.</td></tr>';let low=db.products.filter(p=>p.stock<=5);document.getElementById('lowStock').innerHTML=low.length?low.map(p=>`<div class="cartline"><span>${esc(p.name)}<br><small>${esc(p.sku||'No SKU')}</small></span><span class="pill low">${p.stock} left</span></div>`).join(''):'<div class="empty">Stock levels look good.</div>'}
@@ -172,6 +184,8 @@ firebase.initializeApp(firebaseConfig);
 
 const firebaseAuth = firebase.auth();
 const cloudDB = firebase.firestore();
+const cloudReady = true;
+let cloudSyncEnabled = false;
 async function cloudSignUp(){
   const email=document.getElementById('cloudEmail').value.trim();
   const password=document.getElementById('cloudPassword').value;
@@ -202,6 +216,31 @@ async function cloudSignOut(){
     document.getElementById('cloudStatus').textContent=e.message;
   }
 }
+firebaseAuth.onAuthStateChanged(async user=>{
+  if(!user) return;
+
+  const status=document.getElementById('cloudStatus');
+  try{
+    const doc=await cloudDB.collection('users').doc(user.uid).get();
+
+    if(doc.exists && doc.data().data){
+      const choice=confirm('Cloud data found. Load cloud data and replace local data?');
+      if(choice){
+        db=doc.data().data;
+        localStorage.setItem(KEY,JSON.stringify(db));
+        renderAll();
+      }
+    }else{
+      await cloudDB.collection('users').doc(user.uid)
+        .set({data:db,updatedAt:Date.now()});
+    }
+
+    cloudSyncEnabled=true;
+    status.textContent='Cloud Sync connected';
+  }catch(e){
+    status.textContent='Cloud Sync error: '+e.message;
+  }
+});
 </script>
 
 </body></html>
