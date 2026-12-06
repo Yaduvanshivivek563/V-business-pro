@@ -83,7 +83,7 @@ function persist(){
   localStorage.setItem(KEY,JSON.stringify(db));
   renderAll();
 
-  if(cloudsyncEnabled && firebaseAuth.currentUser){
+  if(cloudSyncEnabled && firebaseAuth.currentUser){
     cloudDB.collection('users')
       .doc(firebaseAuth.currentUser.uid)
       .set({data:db,updatedAt:Date.now()})
