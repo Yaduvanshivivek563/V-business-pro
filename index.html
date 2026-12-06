@@ -227,15 +227,12 @@ firebaseAuth.onAuthStateChanged(async user=>{
   const cloudData=doc.data().data;
   const localData=db;
 
-  function mergeList(a,b){
-  const items=[...(a||[]),...(b||[])];
-
-  return [...new Map(items.map(x=>[
-    x && x.id !== undefined && x.id !== null && x.id !== ''
-      ? 'id:'+x.id
-      : 'json:'+JSON.stringify(x),
-    x
-  ])).values()];
+ function mergeList(a,b){
+  const map=new Map();
+  [...(a||[]),...(b||[])].forEach(x=>{
+    if(x && x.id) map.set(String(x.id),x);
+  });
+  return [...map.values()];
 }
 
   db={
