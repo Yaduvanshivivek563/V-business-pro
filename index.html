@@ -102,7 +102,47 @@ function refreshBillingOptions(){let cs=document.getElementById('billCustomer'),
 function addToCart(){let id=document.getElementById('billProduct').value,qty=Number(document.getElementById('billQty').value),p=db.products.find(x=>x.id===id);if(!p||!Number.isInteger(qty)||qty<1){alert('Choose a product and valid quantity.');return}let existing=cart.find(x=>x.id===id),already=existing?.qty||0;if(already+qty>p.stock){alert('Not enough stock available.');return}if(existing)existing.qty+=qty;else cart.push({id:p.id,name:p.name,price:p.price,qty});renderCart()}
 function renderCart(){let box=document.getElementById('cartItems');if(!box)return;box.innerHTML=cart.length?cart.map(x=>`<div class="cartline"><div><strong>${esc(x.name)}</strong><br><small>${x.qty} × ${money(x.price)}</small></div><div class="actions"><strong>${money(x.qty*x.price)}</strong><button class="smallbtn red" onclick="removeCart('${x.id}')">×</button></div></div>`).join(''):'<div class="empty">No products added yet.</div>';let sub=cart.reduce((s,x)=>s+x.qty*x.price,0),rate=Math.max(0,Math.min(100,Number(document.getElementById('gstRate')?.value||0))),tax=sub*rate/100;document.getElementById('subtotal').textContent=money(sub);document.getElementById('tax').textContent=money(tax);document.getElementById('grandTotal').textContent=money(sub+tax)}function removeCart(id){cart=cart.filter(x=>x.id!==id);renderCart()}
 function saveInvoice(){if(!cart.length){alert('Add at least one product.');return}for(let x of cart){let p=db.products.find(p=>p.id===x.id);if(!p||p.stock<x.qty){alert('Stock changed. Please review the bill.');return}}let customer=db.customers.find(c=>c.id===document.getElementById('billCustomer').value);let sub=cart.reduce((s,x)=>s+x.qty*x.price,0),rate=Math.max(0,Math.min(100,Number(document.getElementById('gstRate').value||0))),tax=sub*rate/100;let inv={id:'VC-'+Date.now().toString().slice(-8),customer:customer?.name||'Walk-in customer',date:today(),items:cart.map(x=>({...x})),subtotal:sub,gstRate:rate,tax,total:sub+tax,payment:document.getElementById('paymentMethod').value};cart.forEach(x=>db.products.find(p=>p.id===x.id).stock-=x.qty);db.invoices.push(inv);cart=[];persist();alert('Invoice saved: '+inv.id);showPage('reports')}
-function renderReports(){let total=db.invoices.reduce((s,i)=>s+i.total,0),units=db.products.reduce((s,p)=>s+p.stock,0);document.getElementById('grossSales').textContent=money(total);document.getElementById('reportInvoices').textContent=db.invoices.length;document.getElementById('averageInvoice').textContent=money(db.invoices.length?total/db.invoices.length:0);document.getElementById('unitsStock').textContent=units;document.getElementById('allInvoices').innerHTML=db.invoices.length?db.invoices.slice().reverse().map(i=>`<tr><td>${esc(i.id)}</td><td>${esc(i.customer)}</td><td>${esc(i.date)}</td><td>${esc(i.payment)}</td><td>${money(i.total)}</td><td><button class="smallbtn" onclick="printInvoice('${i.id}')">Print</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No invoices recorded.</td></tr>'}
+function renderReports(){
+  let total=db.invoices.reduce((s,i)=>s+i.total,0),
+  units=db.products.reduce((s,p)=>s+p.stock,0);
+
+  document.getElementById('grossSales').textContent=money(total);
+  document.getElementById('reportInvoices').textContent=db.invoices.length;
+  document.getElementById('averageInvoice').textContent=money(db.invoices.length?total/db.invoices.length:0);
+  document.getElementById('unitsStock').textContent=units;
+
+  document.getElementById('allInvoices').innerHTML=db.invoices.length?
+  db.invoices.slice().reverse().map(i=>`
+    <tr>
+      <td>${esc(i.id)}</td>
+      <td>${esc(i.customer)}</td>
+      <td>${esc(i.date)}</td>
+      <td>${esc(i.payment)}</td>
+      <td>${money(i.total)}</td>
+      <td>
+        <button class="smallbtn" onclick="printInvoice('${i.id}')">Print</button>
+        <button class="smallbtn" onclick="deleteInvoice('${i.id}')">Delete</button>
+      </td>
+    </tr>
+  `).join(''):
+  '<tr><td colspan="6" class="empty">No invoices recorded.</td></tr>';
+}
+
+function deleteInvoice(id){
+  let inv=db.invoices.find(i=>i.id===id);
+  if(!inv)return;
+
+  if(!confirm('Delete this invoice? Stock will be restored where possible.'))return;
+
+  (inv.items||[]).forEach(x=>{
+    let p=db.products.find(p=>p.id===x.id);
+    if(p)p.stock+=Number(x.qty||0);
+  });
+
+  db.invoices=db.invoices.filter(i=>i.id!==id);
+  persist();
+  alert('Invoice deleted successfully.');
+}
 function printInvoice(id){let i=db.invoices.find(x=>x.id===id);if(!i)return;let w=window.open('','_blank','width=700,height=800');if(!w){alert('Allow pop-ups to print invoice.');return}w.document.write(`<html><head><title>${esc(i.id)}</title><style>body{font:14px Arial;padding:35px;color:#222}h1{margin-bottom:4px}table{width:100%;border-collapse:collapse;margin-top:25px}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.right{text-align:right}</style></head><body><h1>${esc(db.settings.name||'My Store')}</h1><p>${esc(db.settings.address||'')} ${esc(db.settings.phone||'')}</p><hr><h2>Tax Invoice</h2><p>Invoice: ${esc(i.id)}<br>Date: ${esc(i.date)}<br>Customer: ${esc(i.customer)}<br>GSTIN: ${esc(db.settings.gstin||'—')}</p><table><tr><th>Item</th><th>Qty</th><th>Price</th><th class="right">Amount</th></tr>${i.items.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.qty}</td><td>${money(x.price)}</td><td class="right">${money(x.qty*x.price)}</td></tr>`).join('')}</table><p class="right">Subtotal: ${money(i.subtotal)}<br>GST (${i.gstRate}%): ${money(i.tax)}<br><b>Total: ${money(i.total)}</b></p><p>Payment: ${esc(i.payment)}</p><p>Thank you for your business.</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()}
 function exportCSV(){let rows=[['Invoice','Customer','Date','Payment','Subtotal','GST','Total'],...db.invoices.map(i=>[i.id,i.customer,i.date,i.payment,i.subtotal,i.tax,i.total])];let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');download('v-cart-invoices.csv',csv,'text/csv')}
 function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}function backupData(){download('v-cart-pro-backup.json',JSON.stringify(db,null,2),'application/json')}function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.products||!x.customers||!x.invoices)throw Error();db=x;persist();alert('Backup imported.')}catch(_){alert('Invalid V Business Pro backup file.')}};r.readAsText(f);e.target.value=''}
