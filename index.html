@@ -168,13 +168,13 @@ function selectSubscription(plan,price,days){
   document.getElementById('activateSubBtn').disabled=false;
 }
 function copyBusinessUpi(){
-  const value='9075243682@ptsbi';
+  const value='vivekyadav908550-@okicici';
   if(navigator.clipboard && window.isSecureContext){navigator.clipboard.writeText(value).then(()=>alert('UPI ID copied.')).catch(()=>alert('UPI ID: '+value));}
   else {alert('UPI ID: '+value);}
 }
 function paySelectedPlan(){
   if(!pendingSubscription || pendingSubscription.plan==='Free'){alert('Please select a paid plan first.');return;}
-  const params=new URLSearchParams({pa:'9075243682@ptsbi',pn:'Vivek Yadav',am:String(pendingSubscription.price),cu:'INR',tn:'V BUSINESS PRO '+pendingSubscription.plan});
+  const params=new URLSearchParams({pa:'vivekyadav908550-@okicici',pn:'Vivek Yadav',am:String(pendingSubscription.price),cu:'INR',tn:'V BUSINESS PRO '+pendingSubscription.plan});
   window.location.href='upi://pay?'+params.toString();
 }
 function activateDemoSubscription(){
