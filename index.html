@@ -174,7 +174,7 @@ function copyBusinessUpi(){
 }
 function paySelectedPlan(){
   if(!pendingSubscription || pendingSubscription.plan==='Free'){alert('Please select a paid plan first.');return;}
-  const params=new URLSearchParams({pa:'vivekyadav908550-@okicici',pn:'Vivek Yadav',am:String(pendingSubscription.price),cu:'INR',tn:'V BUSINESS PRO '+pendingSubscription.plan});
+  const params=new URLSearchParams({pa:'vivekyadav908550-1@okicici',pn:'Vivek Yadav',am:String(pendingSubscription.price),cu:'INR',tn:'V BUSINESS PRO '+pendingSubscription.plan});
   window.location.href='upi://pay?'+params.toString();
 }
 function activateDemoSubscription(){
