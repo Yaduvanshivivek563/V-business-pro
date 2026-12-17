@@ -9,8 +9,35 @@
 @media print{.side,.top,.no-print{display:none!important}.content{padding:0}.card{box-shadow:none}}
 
 
+
+/* Secure account gate */
+.app{display:none!important}
+.app.authenticated{display:flex!important}
+#authScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--bg)}
+#authScreen .auth-card{width:100%;max-width:420px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:var(--shadow)}
+#authScreen h1{margin:0 0 8px;font-size:25px}
+#authScreen p{color:var(--muted);line-height:1.5}
+#authScreen input{width:100%;padding:12px;border:1px solid #dce4ef;border-radius:9px;font:inherit;margin:6px 0 10px}
+#authScreen .auth-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+#authScreen .auth-actions button{flex:1;min-width:130px}
+#authStatus{font-size:13px;overflow-wrap:anywhere}
 </style></head>
-<body><div class="app">
+<body><div id="authScreen">
+  <div class="auth-card">
+    <h1>V BUSINESS PRO</h1>
+    <p>Login ya naya account banakar apna business dashboard kholen.</p>
+    <label for="authEmail"><b>Email address</b></label>
+    <input id="authEmail" type="email" autocomplete="username" placeholder="Enter your email" required>
+    <label for="authPassword"><b>Password</b></label>
+    <input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimum 6 characters" required>
+    <div class="auth-actions">
+      <button class="btn" onclick="authSignIn()">Login</button>
+      <button class="btn secondary" onclick="authSignUp()">Create Account</button>
+    </div>
+    <p id="authStatus" role="status">Checking account...</p>
+  </div>
+</div>
+<div class="app">
 <aside class="side"><div><div class="brand">V BUSINESS <span>PRO</span></div><div class="subbrand">BUSINESS MANAGER</div></div><nav class="nav"><button class="active" data-page="dashboard">▦ &nbsp; Dashboard</button><button data-page="billing">▤ &nbsp; New Billing</button><button data-page="products">□ &nbsp; Products & Stock</button><button data-page="customers">♙ &nbsp; Customers</button><button data-page="reports">▥ &nbsp; Reports</button><button data-page="subscription">♛ &nbsp; Subscription</button><button data-page="settings">⚙ &nbsp; Settings</button></nav><div class="sidefoot">V BUSINESS PRO v1.1<br>Local demo edition • Vivek Yadav</div></aside>
 <main class="main"><header class="top"><div><strong id="storeTitle">My Store</strong><br><small>Business workspace</small></div><div class="user"><div class="avatar">VY</div><span>Vivek Yadav</span></div></header><div class="content">
 <section class="page active" id="dashboard"><div class="heading"><div><h1>Dashboard</h1><p>Here's what's happening with your business today.</p></div><button class="btn" onclick="showPage('billing')">＋ Create invoice</button></div><div class="grid"><div class="card"><div class="metric-label">Today's Sales</div><div class="metric" id="todaySales">₹0.00</div><div class="hint">Paid and recorded invoices</div></div><div class="card"><div class="metric-label">Total Invoices</div><div class="metric" id="invoiceCount">0</div><div class="hint">All-time invoices</div></div><div class="card"><div class="metric-label">Products</div><div class="metric" id="productCount">0</div><div class="hint">Items in your catalogue</div></div><div class="card"><div class="metric-label">Customers</div><div class="metric" id="customerCount">0</div><div class="hint">Saved customer records</div></div></div><div class="two section"><div class="card"><h2>Recent invoices</h2><div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Total</th></tr></thead><tbody id="recentInvoices"></tbody></table></div></div><div class="card"><h2>Low stock</h2><div id="lowStock"></div></div></div></section>
@@ -77,20 +104,16 @@
 </div> class="heading"><div><h1>Settings</h1><p>Set up your store details and data backup.</p></div></div><div class="card"><h2>Store profile</h2><div class="formgrid"><div class="field"><label>Store name</label><input id="sName" placeholder="My Store"></div><div class="field"><label>Phone</label><input id="sPhone" placeholder="Business phone"></div><div class="field"><label>GSTIN (optional)</label><input id="sGstin" placeholder="GST identification number"></div><div class="field"><label>Address</label><input id="sAddress" placeholder="Store address"></div></div><div class="actions" style="margin-top:14px"><button class="btn" onclick="saveSettings()">Save settings</button><button class="btn secondary" onclick="backupData()">Export backup</button><label class="btn ghost" style="cursor:pointer">Import backup<input type="file" accept="application/json" hidden onchange="importData(event)"></label></div></div><div class="card section"><h2>About this version</h2><p class="hint">V Business Pro is a local browser demo. It has no cloud sync, real user authentication, online payments, automated GST filing, or subscription billing yet. Do not store sensitive customer information on a shared device.</p><button class="btn danger" onclick="resetData()">Reset all demo data</button></div></section>
 </div></main></div>
 <script>
-const KEY='vcartpro_v1';let db=loadDB(),cart=[],editingProduct=null;
-function loadDB(){try{return JSON.parse(localStorage.getItem(KEY))||{products:[],customers:[],invoices:[],settings:{name:'My Store',phone:'',gstin:'',address:''}}}catch(e){return {products:[],customers:[],invoices:[],settings:{name:'My Store'}}}}
+let KEY='vcartpro_v1';let db=loadDB(),cart=[],editingProduct=null;
+function emptyDB(){return {products:[],customers:[],invoices:[],settings:{name:'My Store',phone:'',gstin:'',address:''}}}
+function loadDB(){try{return JSON.parse(localStorage.getItem(KEY))||emptyDB()}catch(e){return emptyDB()}}
 function persist(){
+  if(!firebaseAuth || !firebaseAuth.currentUser || !cloudSyncEnabled) return;
   localStorage.setItem(KEY,JSON.stringify(db));
   renderAll();
-
-  if(cloudSyncEnabled && firebaseAuth.currentUser){
-    cloudDB.collection('users')
-      .doc(firebaseAuth.currentUser.uid)
-      .set({data:db,updatedAt:Date.now()})
-      .catch(e=>{
-        document.getElementById('cloudStatus').textContent='Cloud save error: '+e.message;
-      });
-  }
+  cloudDB.collection('users').doc(firebaseAuth.currentUser.uid)
+    .set({data:db,updatedAt:Date.now()},{merge:true})
+    .catch(e=>{const s=document.getElementById('cloudStatus');if(s)s.textContent='Cloud save error: '+e.message;});
 }function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})};function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};function today(){return new Date().toISOString().slice(0,10)}
 function showPage(id){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(id==='billing')refreshBillingOptions();if(id==='reports')renderReports();if(id==='subscription')renderSubscription();window.scrollTo(0,0)}document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
 function renderAll(){document.getElementById('storeTitle').textContent=db.settings.name||'My Store';renderDashboard();renderProducts();renderCustomers();refreshBillingOptions();renderCart();renderReports();}
@@ -224,79 +247,67 @@ firebase.initializeApp(firebaseConfig);
 
 const firebaseAuth = firebase.auth();
 const cloudDB = firebase.firestore();
-const cloudReady = true;
 let cloudSyncEnabled = false;
-async function cloudSignUp(){
-  const email=document.getElementById('cloudEmail').value.trim();
-  const password=document.getElementById('cloudPassword').value;
-  try{
-    await firebaseAuth.createUserWithEmailAndPassword(email,password);
-    document.getElementById('cloudStatus').textContent='Account created';
-  }catch(e){
-    document.getElementById('cloudStatus').textContent=e.message;
-  }
+let authReady = false;
+function authMessage(message){
+  const a=document.getElementById('authStatus'); if(a)a.textContent=message;
+  const c=document.getElementById('cloudStatus'); if(c)c.textContent=message;
 }
-
-async function cloudSignIn(){
-  const email=document.getElementById('cloudEmail').value.trim();
-  const password=document.getElementById('cloudPassword').value;
-  try{
-    await firebaseAuth.signInWithEmailAndPassword(email,password);
-    document.getElementById('cloudStatus').textContent='Login successful';
-  }catch(e){
-    document.getElementById('cloudStatus').textContent=e.message;
-  }
+function authInputs(){
+  const gate=document.getElementById('authScreen');
+  const prefix=gate && gate.style.display!=='none' ? 'auth' : 'cloud';
+  return {email:document.getElementById(prefix+'Email').value.trim(),password:document.getElementById(prefix+'Password').value};
 }
-
+async function authSignUp(){
+  const {email,password}=authInputs();
+  if(!email || password.length<6){authMessage('Valid email aur kam se kam 6 character ka password daalein.');return;}
+  try{authMessage('Account ban raha hai...');await firebaseAuth.createUserWithEmailAndPassword(email,password);}
+  catch(e){authMessage(e.message);}
+}
+async function authSignIn(){
+  const {email,password}=authInputs();
+  if(!email || !password){authMessage('Email aur password dono bharein.');return;}
+  try{authMessage('Login ho raha hai...');await firebaseAuth.signInWithEmailAndPassword(email,password);}
+  catch(e){authMessage(e.message);}
+}
+async function cloudSignUp(){return authSignUp();}
+async function cloudSignIn(){return authSignIn();}
 async function cloudSignOut(){
-  try{
-    await firebaseAuth.signOut();
-    document.getElementById('cloudStatus').textContent='Logged out';
-  }catch(e){
-    document.getElementById('cloudStatus').textContent=e.message;
-  }
+  try{cloudSyncEnabled=false;await firebaseAuth.signOut();}
+  catch(e){authMessage(e.message);}
 }
 firebaseAuth.onAuthStateChanged(async user=>{
-  if(!user) return;
-
-  const status=document.getElementById('cloudStatus');
+  const gate=document.getElementById('authScreen');
+  const app=document.querySelector('.app');
+  authReady=true;
+  cloudSyncEnabled=false;
+  if(!user){
+    db=emptyDB();cart=[];renderAll();
+    app.classList.remove('authenticated');app.style.display='none';gate.style.display='flex';
+    authMessage('Login ya Create Account karein.');
+    return;
+  }
+  gate.style.display='none';
+  authMessage('Aapka business data load ho raha hai...');
   try{
-    const doc=await cloudDB.collection('users').doc(user.uid).get();
-
-    if(doc.exists && doc.data().data){
-  const cloudData=doc.data().data;
-  const localData=db;
-
- function mergeList(a,b){
-  const map=new Map();
-  [...(a||[]),...(b||[])].forEach(x=>{
-    if(x && x.id) map.set(String(x.id),x);
-  });
-  return [...map.values()];
-}
-
-  db={
-    ...cloudData,
-    ...localData,
-    products:mergeList(cloudData.products,localData.products),
-    customers:mergeList(cloudData.customers,localData.customers),
-    invoices:mergeList(cloudData.invoices,localData.invoices)
-  };
-
-  localStorage.setItem(KEY,JSON.stringify(db));
-  renderAll();
-
-  await cloudDB.collection('users').doc(user.uid)
-    .set({data:db,updatedAt:Date.now()});
-}else{
-  await cloudDB.collection('users').doc(user.uid)
-    .set({data:db,updatedAt:Date.now()});
-}
-
+    KEY='vcartpro_v1_'+user.uid;
+    const userDoc=await cloudDB.collection('users').doc(user.uid).get();
+    if(userDoc.exists && userDoc.data() && userDoc.data().data){
+      const cloudData=userDoc.data().data;
+      db={...emptyDB(),...cloudData,settings:{...emptyDB().settings,...(cloudData.settings||{})}};
+    }else{
+      // A new account starts empty; old browser-wide demo data is never copied into it.
+      db=loadDB();
+      await cloudDB.collection('users').doc(user.uid).set({data:db,updatedAt:Date.now()});
+    }
+    localStorage.setItem(KEY,JSON.stringify(db));
     cloudSyncEnabled=true;
-    status.textContent='Cloud Sync connected';
+    renderAll();initSettings();renderSubscription();
+    app.classList.add('authenticated');app.style.display='flex';
+    authMessage('Cloud Sync connected');
   }catch(e){
-    status.textContent='Cloud Sync error: '+e.message;
+    app.classList.remove('authenticated');app.classList.remove('authenticated');app.style.display='none';gate.style.display='flex';
+    authMessage('Data load nahi hua: '+e.message+' . Internet aur Firestore Rules check karein.');
   }
 });
 </script>
